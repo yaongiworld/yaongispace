@@ -101,6 +101,7 @@ describe("the verb is 봉하기", () => {
     join(lettersDir, "page.tsx"),
     join(lettersDir, "write", "page.tsx"),
     join(lettersDir, "LetterForm.tsx"),
+    join(lettersDir, "SealButton.tsx"),
     join(lettersDir, "actions.ts"),
     join(lettersDir, "[id]", "page.tsx"),
     join(lettersDir, "[id]", "edit", "page.tsx"),
