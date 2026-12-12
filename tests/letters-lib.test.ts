@@ -214,6 +214,47 @@ test("a Letter is always authored by whoever is signed in", async () => {
   ).resolves.toBeTruthy();
 });
 
+test("pressing 봉하기 again while it is still sealing does not seal a second copy", async () => {
+  // What happened in production: one letter, five rows, a couple of seconds
+  // apart — the button was tapped again while the first seal was in flight.
+  const first = await letters.sealLetter(yangcho, towee, {
+    title: "Happy 5 Yaongiversary",
+    body: "타타이에게",
+  });
+  const again = await letters.sealLetter(yangcho, towee, {
+    title: "Happy 5 Yaongiversary",
+    body: "타타이에게",
+  });
+
+  expect(again).toBe(first);
+  expect(await letters.lettersFor(towee)).toHaveLength(1);
+});
+
+test("taps that land at the same moment still seal one letter", async () => {
+  const ids = await Promise.all(
+    Array.from({ length: 4 }, () =>
+      letters.sealLetter(yangcho, towee, { body: "보고잡노" }),
+    ),
+  );
+
+  expect(new Set(ids).size).toBe(1);
+  expect(await letters.lettersFor(towee)).toHaveLength(1);
+});
+
+test("the same words written again later are a new letter", async () => {
+  // Only a repeat within moments is a double tap. Writing 보고싶어 again
+  // tomorrow is a second letter, and it must not vanish into the first.
+  const first = await letters.sealLetter(yangcho, towee, { body: "보고싶어" });
+  await db.query("UPDATE letter SET created_at = now() - interval '1 hour' WHERE id = $1", [
+    first,
+  ]);
+
+  const second = await letters.sealLetter(yangcho, towee, { body: "보고싶어" });
+
+  expect(second).not.toBe(first);
+  expect(await letters.lettersFor(towee)).toHaveLength(2);
+});
+
 test("an empty Letter is refused before it reaches the database", async () => {
   await expect(letters.sealLetter(towee, yangcho, { body: "   " })).rejects.toThrow();
 });

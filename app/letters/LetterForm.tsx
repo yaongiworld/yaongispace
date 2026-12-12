@@ -1,3 +1,5 @@
+import { SealButton } from "./SealButton";
+
 /**
  * Writing a Letter.
  *
@@ -83,17 +85,7 @@ export function LetterForm({
         </span>
       </label>
 
-      <button
-        type="submit"
-        className="flex items-center justify-center px-6 py-4 text-base text-clay-ink transition-transform active:scale-[0.98]"
-        style={{
-          background: "var(--color-clay-rose)",
-          borderRadius: "var(--radius-clay-pill)",
-          boxShadow: "var(--shadow-clay-lift)",
-        }}
-      >
-        {submitLabel}
-      </button>
+      <SealButton label={submitLabel} />
     </form>
   );
 }

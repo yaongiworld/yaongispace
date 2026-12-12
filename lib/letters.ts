@@ -181,6 +181,13 @@ export interface Draft {
 }
 
 /**
+ * How recent an identical letter must be to count as the same tap again.
+ * Long enough to cover a slow server action on a phone, short enough that
+ * writing the same words on another day is always a new letter.
+ */
+const DOUBLE_TAP_WINDOW = "interval '1 minute'";
+
+/**
  * 봉하기 — seal a Letter and put it in the other one's letterbox.
  *
  * The verb is sealing, never sending. Nothing is transmitted: both letters
@@ -198,6 +205,28 @@ export async function sealLetter(
   }
 
   return asPerson(personId, async (query) => {
+    // A second tap on 봉하기 while the first is still in flight is not a
+    // second letter. It happened — one anniversary letter sealed five times
+    // in ten seconds — so the same words from the same author, sealed
+    // moments ago, hand back the letter that already exists.
+    //
+    // The lock is what makes that hold for taps that arrive together: without
+    // it, two transactions can both look, both find nothing, and both insert.
+    // It is per author and transaction-scoped, so it serialises only one
+    // person's own seals and is gone at commit.
+    await query("SELECT pg_advisory_xact_lock(hashtext('seal-letter:' || $1))", [
+      personId,
+    ]);
+    const { rows: repeat } = await query<{ id: string }>(
+      `SELECT id FROM letter
+        WHERE author_id = $1 AND recipient_id = $2 AND body = $3
+          AND created_at > now() - ${DOUBLE_TAP_WINDOW}
+        ORDER BY created_at
+        LIMIT 1`,
+      [personId, recipientId, body],
+    );
+    if (repeat[0]) return repeat[0].id;
+
     const { rows } = await query<{ id: string }>(
       `INSERT INTO letter (author_id, recipient_id, title, body, unseal_at, occurred_at)
        VALUES ($1, $2, $3, $4, $5, coalesce($6::timestamptz, now()))
